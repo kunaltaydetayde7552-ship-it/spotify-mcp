@@ -1,0 +1,3 @@
+# Local test values only. Production secrets go through `wrangler secret put`.
+SPOTIFY_CLIENT_ID=test-client-id
+SPOTIFY_CLIENT_SECRET=test-client-secret

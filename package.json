@@ -1,0 +1,39 @@
+{
+  "name": "spotify-mcp",
+  "version": "0.1.0",
+  "description": "Self-hosted remote MCP server that controls Spotify playback, on Cloudflare Workers",
+  "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/paulorsv01/spotify-mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/paulorsv01/spotify-mcp/issues"
+  },
+  "homepage": "https://github.com/paulorsv01/spotify-mcp#readme",
+  "engines": {
+    "node": ">=22"
+  },
+  "type": "module",
+  "scripts": {
+    "types": "wrangler types --strict-vars=false",
+    "typecheck": "npm run types && tsc --noEmit",
+    "test": "vitest run",
+    "dev": "wrangler dev",
+    "build": "wrangler deploy --dry-run --outdir .wrangler/dry-run"
+  },
+  "dependencies": {
+    "@cloudflare/workers-oauth-provider": "1.4.0",
+    "@modelcontextprotocol/server": "2.4.0",
+    "agents": "0.34.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.10.0",
+    "@modelcontextprotocol/client": "2.4.0",
+    "typescript": "5.9.3",
+    "vitest": "4.1.5",
+    "wrangler": "4.169.0"
+  }
+}

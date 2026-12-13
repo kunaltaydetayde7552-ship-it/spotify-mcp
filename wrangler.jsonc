@@ -1,0 +1,24 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "spotify-mcp",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-19",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  // workers.dev works out of the box. For a custom domain, set workers_dev to
+  // false and add: "routes": [{ "pattern": "spotify.example.com", "custom_domain": true }]
+  "workers_dev": true,
+  "preview_urls": false,
+  "upload_source_maps": false,
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
+  "kv_namespaces": [{ "binding": "OAUTH_KV" }],
+  "vars": {
+    // Self-hosting: MCP_RESOURCE is the public URL of /mcp on your Worker.
+    // Spotify's Redirect URI is the same origin + /callback.
+    "MCP_RESOURCE": "https://spotify-mcp.your-subdomain.workers.dev/mcp",
+    // Optional: comma-separated Spotify user IDs allowed to connect. Empty means
+    // anyone your Spotify app lets sign in (Development Mode: the users you added).
+    "ALLOWED_SPOTIFY_USERS": ""
+  }
+  // Secrets (never in this file): SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET,
+  // set with `npx wrangler secret put <NAME>`.
+}
