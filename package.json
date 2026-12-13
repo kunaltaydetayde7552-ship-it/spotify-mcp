@@ -24,9 +24,9 @@
     "build": "wrangler deploy --dry-run --outdir .wrangler/dry-run"
   },
   "dependencies": {
-    "@cloudflare/workers-oauth-provider": "1.4.0",
+    "@cloudflare/workers-oauth-provider": "1.4.2",
     "@modelcontextprotocol/server": "2.4.0",
-    "agents": "0.34.1",
+    "agents": "0.36.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -34,6 +34,6 @@
     "@modelcontextprotocol/client": "2.4.0",
     "typescript": "5.9.3",
     "vitest": "4.1.5",
-    "wrangler": "4.169.0"
+    "wrangler": "4.173.1"
   }
 }
