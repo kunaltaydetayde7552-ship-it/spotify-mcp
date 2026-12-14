@@ -3,7 +3,7 @@ import type { Fetcher } from "../src/spotify";
 
 export type Call = { method: string; url: URL; body?: unknown; auth: string | null };
 
-export function fakeSpotify(options: { activeDevice?: boolean; expireFirstToken?: boolean } = {}) {
+export function fakeSpotify(options: { activeDevice?: boolean; expireFirstToken?: boolean; searchDenied?: "scope" | "premium" | "unknown" } = {}) {
   const calls: Call[] = [];
   let token = "access-1";
   let rejectedOnce = false;
@@ -53,6 +53,9 @@ export function fakeSpotify(options: { activeDevice?: boolean; expireFirstToken?
       case "GET /v1/me/player/queue":
         return json({ currently_playing: { name: "Song", uri: "spotify:track:4uLU6hMCjMI75M1A2tKUQC" }, queue: [{ name: "Next", uri: "spotify:track:0VjIjW4GlUZAMYd2vXMi3b" }] });
       case "GET /v1/search":
+        if (options.searchDenied === "scope") return json({ error: { status: 403, message: "Insufficient client scope", reason: "INSUFFICIENT_SCOPE" } }, 403);
+        if (options.searchDenied === "premium") return json({ error: { status: 403, message: "Premium required", reason: "PREMIUM_REQUIRED" } }, 403);
+        if (options.searchDenied === "unknown") return json({ error: { status: 403, message: "Forbidden" } }, 403);
         return json({ tracks: { items: [{ name: "Found", uri: "spotify:track:0VjIjW4GlUZAMYd2vXMi3b", artists: [{ name: "Band" }], album: { name: "LP" }, duration_ms: 1 }, null] } });
       case "PUT /v1/me/player/volume":
         if (url.searchParams.get("device_id") === "phone") {

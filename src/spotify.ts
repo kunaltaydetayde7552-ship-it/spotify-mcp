@@ -89,11 +89,28 @@ const HINTS: Record<string, string> = {
   PREMIUM_REQUIRED: "Spotify Premium is required to control playback.",
 };
 
-async function apiError(response: Response): Promise<SpotifyError> {
+function operationName(url: string): string {
+  try {
+    const path = new URL(url).pathname.split("/").filter(Boolean);
+    return path.at(-1) ?? "request";
+  } catch {
+    return "request";
+  }
+}
+
+async function apiError(response: Response, requestUrl = response.url): Promise<SpotifyError> {
   const body = (await response.json().catch(() => undefined)) as { error?: { message?: string; reason?: string } } | undefined;
   const reason = body?.error?.reason;
   const message = body?.error?.message ?? response.statusText ?? "unknown error";
   if (reason && HINTS[reason]) return new SpotifyError(HINTS[reason], response.status, reason);
+  if (reason === "INSUFFICIENT_SCOPE" || /insufficient client scope/i.test(message)) {
+    const operation = operationName(requestUrl);
+    return new SpotifyError(
+      `Spotify denied the ${operation} request because the granted permissions do not include the required scope. Check the permission needed for ${operation} in the Spotify app, then reconnect the connector to grant it.`,
+      403,
+      reason,
+    );
+  }
   switch (response.status) {
     case 401:
       return new SpotifyError("Spotify rejected the access token. Reconnect the connector.", 401, reason);
@@ -162,7 +179,7 @@ export class SpotifyClient {
       await this.refresh();
       response = await send();
     }
-    if (!response.ok) throw await apiError(response);
+    if (!response.ok) throw await apiError(response, url.toString());
     if (response.status === 204) return undefined;
     const text = await response.text();
     if (!text) return undefined;

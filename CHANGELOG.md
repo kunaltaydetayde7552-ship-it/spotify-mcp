@@ -4,6 +4,8 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+- Explain insufficient Spotify scope errors separately from Premium playback restrictions.
+
 ## [0.1.0] - 2026-12-13
 
 First public release, under the MIT license.

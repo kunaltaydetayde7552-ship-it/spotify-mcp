@@ -128,6 +128,22 @@ describe("playback", () => {
     await call("search", { query: "artist:Band", market: "BR" });
     expect(spotify.playerCalls().at(-1)!.url.searchParams.get("market")).toBe("BR");
   });
+
+  it("explains insufficient search scope separately from Premium and unknown 403s", async () => {
+    const scope = await connect(fakeSpotify({ searchDenied: "scope" }));
+    const scopeError = await scope.call("search", { query: "artist:Band" });
+    expect(scopeError.isError).toBe(true);
+    expect(scopeError.text).toMatch(/denied the search request.*required scope.*reconnect/i);
+    expect(scopeError.text).not.toMatch(/Premium/);
+
+    const premium = await connect(fakeSpotify({ searchDenied: "premium" }));
+    const premiumError = await premium.call("search", { query: "artist:Band" });
+    expect(premiumError.text).toBe("Spotify Premium is required to control playback.");
+
+    const unknown = await connect(fakeSpotify({ searchDenied: "unknown" }));
+    const unknownError = await unknown.call("search", { query: "artist:Band" });
+    expect(unknownError.text).toMatch(/Development Mode app only works/);
+  });
 });
 
 describe("tokens", () => {
