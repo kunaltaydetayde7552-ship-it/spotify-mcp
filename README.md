@@ -29,7 +29,7 @@ Every player tool takes an optional `device_id`. Reads are marked read-only; pla
 
 ## How it works
 
-- **Connect:** your client opens `/authorize` on the Worker, which shows what the connector can do and then sends you to Spotify to sign in. Spotify returns to `/callback`; the Worker swaps the code for tokens and finishes the OAuth flow with your client. Only redirects to `claude.ai`, `claude.com`, `chatgpt.com`, or loopback hosts (`localhost`, `127.0.0.1`, `[::1]`) can receive a code.
+- **Connect:** your client opens `/authorize` on the Worker, where you enter your single-use owner token before signing in to Spotify. Spotify returns to `/callback`; the Worker swaps the code for tokens and finishes the OAuth flow with your client. Only redirects to `claude.ai`, `claude.com`, `chatgpt.com`, or loopback hosts (`localhost`, `127.0.0.1`, `[::1]`) can receive a code.
 - **Scopes:** `user-read-playback-state`, `user-modify-playback-state`, `user-read-currently-playing`. Nothing else: the connector cannot read or change your library or playlists.
 - **Tokens:** the Spotify access and refresh tokens live inside the OAuth grant in Workers KV, encrypted by [`workers-oauth-provider`](https://github.com/cloudflare/workers-oauth-provider) with a key derived from the token your client holds. The Worker issues access tokens that expire just before Spotify's, so each client refresh also refreshes the Spotify token. A connection lasts while it is used: each refresh extends it by 90 days.
 - **Who can connect:** in Development Mode, Spotify only lets the users you add under **User Management** sign in to your app. For a stricter list, set `ALLOWED_SPOTIFY_USERS` to Spotify user IDs.
@@ -64,26 +64,44 @@ In `wrangler.jsonc`, set `MCP_RESOURCE` to `https://spotify-mcp.<your-subdomain>
 
 ### 3. Deploy
 
-```sh
+```bash
 npx wrangler login
 npx wrangler deploy                              # creates the Worker and the OAUTH_KV namespace
 npx wrangler secret put SPOTIFY_CLIENT_ID        # paste the Client ID
 npx wrangler secret put SPOTIFY_CLIENT_SECRET    # paste the Client secret
+# Generate a random token in a password manager, then paste it at the hidden prompt (Bash).
+read -rs -p "Owner token: " TOKEN
+printf %s "$TOKEN" | shasum -a 256 | cut -d" " -f1 | npx wrangler secret put OWNER_TOKEN_SHA256
+unset TOKEN
 ```
 
 Open `https://spotify-mcp.<your-subdomain>.workers.dev/`: it shows the connector URL.
 
+### Single-use enrollment
+
+Enter the original token on the consent page. The first authorization code exchange closes registration,
+consent and callback routes. Existing refresh tokens keep working. To allow one more
+connection, set a fresh digest. Removing the secret closes enrollment immediately.
+Rotating or removing it does not revoke existing clients.
+
 ### 4. Connect
 
-- **Claude (claude.ai, desktop, mobile):** Settings → Connectors → **Add custom connector**, URL `https://spotify-mcp.<your-subdomain>.workers.dev/mcp`. Click **Connect**, continue to Spotify, and approve.
+- **Claude (claude.ai, desktop, mobile):** Settings → Connectors → **Add custom connector**, URL `https://spotify-mcp.<your-subdomain>.workers.dev/mcp`. Click **Connect**, enter the owner token on your Worker, then sign in to Spotify.
 - **Claude Code:** `claude mcp add --transport http spotify https://spotify-mcp.<your-subdomain>.workers.dev/mcp`, then `/mcp` to sign in.
-- **ChatGPT:** add a custom MCP connector with the same URL (developer mode).
+- **ChatGPT:** add a custom MCP connector at [ChatGPT Plugins](https://chatgpt.com/plugins) with the same URL and OAuth dynamic registration. Enter the owner token only on your Worker.
 
 Spotify must be open on at least one device (phone, computer, speaker) for playback commands to have a target.
 
 ### Custom domain (optional)
 
 Set `"workers_dev": false`, add `"routes": [{ "pattern": "spotify.example.com", "custom_domain": true }]`, change `MCP_RESOURCE` and the Spotify Redirect URI to that domain, and deploy again.
+
+## Updates
+
+Deploy the updated code to the same Worker. Keep its MCP URL, Spotify app,
+OAuth KV namespace and Enrollment Durable Object binding. Code updates preserve
+existing grants and the enrollment lock. Reconnect if authorization expires,
+is revoked or you request new Spotify permissions.
 
 ## Shut down
 

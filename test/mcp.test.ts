@@ -45,6 +45,14 @@ describe("tools", () => {
 });
 
 describe("playback", () => {
+  it("calls fetch without binding it to the Spotify client, as required by Workers", async () => {
+    const client = new SpotifyClient(props(), creds, async function (this: unknown) {
+      if (this !== undefined && this !== globalThis) throw new TypeError("Illegal invocation");
+      return Response.json({ devices: [] });
+    });
+    expect(await client.request("GET", "/me/player/devices")).toEqual({ devices: [] });
+  });
+
   it("summarizes the current state", async () => {
     const { call } = await connect();
     const out = JSON.parse((await call("get_playback")).text);
@@ -116,7 +124,9 @@ describe("playback", () => {
     const found = JSON.parse((await call("search", { query: "artist:Band", limit: 3 })).text);
     expect(found.tracks).toEqual([{ name: "Found", uri: "spotify:track:0VjIjW4GlUZAMYd2vXMi3b", artists: ["Band"], album: "LP", duration_ms: 1 }]);
     const search = spotify.playerCalls().at(-1)!.url;
-    expect(Object.fromEntries(search.searchParams)).toEqual({ q: "artist:Band", type: "track", limit: "3", market: "from_token" });
+    expect(Object.fromEntries(search.searchParams)).toEqual({ q: "artist:Band", type: "track", limit: "3" });
+    await call("search", { query: "artist:Band", market: "BR" });
+    expect(spotify.playerCalls().at(-1)!.url.searchParams.get("market")).toBe("BR");
   });
 });
 

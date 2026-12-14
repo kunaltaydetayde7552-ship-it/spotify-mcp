@@ -1,3 +1,4 @@
+import { validOwner } from "./enrollment";
 import { AuthorizationError, authorizationErrorRedirect, CimdFetchError, type ConsentDescription, type OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 import { authorizeUrl, type Credentials, exchangeCode, fetchProfile, SpotifyError, type SpotifyProps } from "./spotify";
 
@@ -79,8 +80,9 @@ function consentPage(details: ConsentDescription, handle: string, redirect: { ho
 <p>Access goes to ${where}.</p>
 <p class="meta">It can see what is playing and your devices, and play, pause, skip, seek, change volume, shuffle, repeat and the queue. It cannot change your library or playlists. Next you sign in to Spotify.</p>
 <form method="post">
+  <label>Owner token <input type="password" name="owner" autocomplete="off" required></label>
   <input type="hidden" name="handle" value="${escape(handle)}">
-  <div class="actions"><button class="primary" name="decision" value="approve">Continue to Spotify</button> <button name="decision" value="deny">Deny</button></div>
+  <div class="actions"><button class="primary" name="decision" value="approve">Continue to Spotify</button> <button name="decision" value="deny" formnovalidate>Deny</button></div>
 </form>`;
 }
 
@@ -107,12 +109,21 @@ async function authorize(request: Request, env: AuthEnv): Promise<Response> {
     const denied = await oauth.denyConsent(request, handle);
     return new Response(null, { status: 302, headers: denied.headers });
   }
+  if (!(await validOwner(env, String(form.get("owner") ?? "").trim()))) {
+    return page(403, "<p>Invalid owner token.</p>");
+  }
   const approved = await oauth.approveConsent(request, handle, { scope: [] });
   // The library binds `state` to this browser with a cookie and returns the
   // approved request at the callback, once.
   const upstream = await oauth.beginUpstream(approved.request, { headers: approved.headers });
-  upstream.headers.set("Location", authorizeUrl(creds, callbackUrl(env), upstream.state));
-  return new Response(null, { status: 302, headers: upstream.headers });
+  // End the POST here. Browsers can enforce form-action on every redirect,
+  // including the final hop back to the MCP client when Spotify skips consent.
+  const destination = escape(authorizeUrl(creds, callbackUrl(env), upstream.state));
+  upstream.headers.set("Referrer-Policy", "no-referrer");
+  return page(200, `<title>Continue to Spotify</title>
+<meta http-equiv="refresh" content="0;url=${destination}">
+<h1>Connecting to Spotify…</h1>
+<p>If this page stays open, <a href="${destination}">continue to Spotify</a>.</p>`, upstream.headers);
 }
 
 async function callback(request: Request, env: AuthEnv): Promise<Response> {

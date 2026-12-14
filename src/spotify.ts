@@ -146,8 +146,10 @@ export class SpotifyClient {
     for (const [key, value] of Object.entries(options.query ?? {})) {
       if (value !== undefined) url.searchParams.set(key, String(value));
     }
+    // Workers rejects native fetch when called as a method of SpotifyClient.
+    const { fetcher } = this;
     const send = () =>
-      this.fetcher(url.toString(), {
+      fetcher(url.toString(), {
         method,
         headers: {
           Authorization: `Bearer ${this.accessToken}`,

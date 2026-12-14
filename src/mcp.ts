@@ -326,7 +326,7 @@ export function createServer(clientFactory: ClientFactory = defaultClient()): Mc
     run(async (client, { query, types, limit, market }) => {
       type Page = { items: (Item & { owner?: { display_name?: string }; publisher?: string; release_date?: string } | null)[] };
       const data = await client.request<Record<string, Page>>("GET", "/search", {
-        query: { q: query, type: [...new Set(types)].join(","), limit, market: market ?? "from_token" },
+        query: { q: query, type: [...new Set(types)].join(","), limit, market },
       });
       const result: Record<string, unknown[]> = {};
       for (const type of types) {

@@ -1,3 +1,4 @@
 # Local test values only. Production secrets go through `wrangler secret put`.
 SPOTIFY_CLIENT_ID=test-client-id
 SPOTIFY_CLIENT_SECRET=test-client-secret
+OWNER_TOKEN_SHA256=6ac7d958de501c93a3300a8551c85a0fadf2637b60d8d7da425459137862fdcb

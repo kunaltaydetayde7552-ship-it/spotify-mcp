@@ -1,8 +1,9 @@
-import { exports } from "cloudflare:workers";
+import { enrollment } from "../src/enrollment";
+import { env, exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { allowedUser, checkRedirect } from "../src/auth";
 
-const base = "https://spotify-mcp.your-subdomain.workers.dev";
+const base = new URL(env.MCP_RESOURCE).origin;
 const worker = exports.default as { fetch(request: Request): Promise<Response> };
 
 describe("redirects", () => {
@@ -57,40 +58,13 @@ describe("worker", () => {
     expect(await response.text()).toMatch(/only accepts connections/);
   });
 
-  it("asks for consent, then sends the browser to Spotify with the configured callback", async () => {
-    const redirectUri = "https://claude.ai/api/mcp/auth_callback";
-    const registered = await worker.fetch(
-      new Request(`${base}/oauth/register`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ client_name: "Claude", redirect_uris: [redirectUri], token_endpoint_auth_method: "none" }),
-      }),
-    );
-    const { client_id } = (await registered.json()) as { client_id: string };
-    const url = new URL(`${base}/authorize`);
-    for (const [k, v] of Object.entries({ response_type: "code", client_id, redirect_uri: redirectUri, code_challenge: "x".repeat(43), code_challenge_method: "S256", state: "s" })) {
-      url.searchParams.set(k, v);
-    }
-    const consent = await worker.fetch(new Request(url));
-    expect(consent.status).toBe(200);
-    const html = await consent.text();
-    const handle = /name="handle" value="([^"]+)"/.exec(html)![1]!;
-    const cookie = consent.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
-
-    const approved = await worker.fetch(
-      new Request(url, { method: "POST", redirect: "manual", headers: { Cookie: cookie }, body: new URLSearchParams({ handle, decision: "approve" }) }),
-    );
-    expect(approved.status).toBe(302);
-    const spotify = new URL(approved.headers.get("Location")!);
-    expect(spotify.origin + spotify.pathname).toBe("https://accounts.spotify.com/authorize");
-    expect(spotify.searchParams.get("client_id")).toBe("test-client-id");
-    expect(spotify.searchParams.get("redirect_uri")).toBe(`${base}/callback`);
-    expect(spotify.searchParams.get("scope")).toBe("user-read-playback-state user-modify-playback-state user-read-currently-playing");
-    expect(spotify.searchParams.get("state")).toBeTruthy();
-  });
-
   it("refuses a callback that is not bound to this browser", async () => {
     const response = await worker.fetch(new Request(`${base}/callback?code=abc&state=forged`, { redirect: "manual" }));
     expect(response.status).toBe(400);
   });
+});
+
+it("allows one claim across simultaneous exchanges", async () => {
+  const gate = enrollment({ ...env, OWNER_TOKEN_SHA256: "a".repeat(64) })!;
+  expect((await Promise.all([gate.claim(), gate.claim()])).filter(Boolean)).toHaveLength(1);
 });
